@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Realistic Camera Roll to Pig Animation</title>
+    <style>
+        /* CSS Reset for a clean start */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            overflow: hidden;
+            background-color: #1a1a1a;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            height: 100dvh;
+        }
+
+        /* Full screen flash element */
+        #flash {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: white;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .flash-animation {
+            animation: flashAnim 0.6s ease-out;
+        }
+
+        @keyframes flashAnim {
+            0% { opacity: 0; }
+            20% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+
+        /* Container for the entire 3D camera object */
+        #camera-wrapper {
+            position: absolute;
+            bottom: -350px; /* Initially hidden below screen */
+            left: 50%;
+            transform: translateX(-50%);
+            width: 300px;
+            height: 250px;
+            z-index: 10;
+            perspective: 1500px; /* Essential for 3D transforms */
+            transition: bottom 1.2s cubic-bezier(0.3, 1.5, 0.5, 1);
+        }
+
+        /* Slide up class */
+        .slide-up {
+            bottom: 30% !important;
+        }
+
+        /* The main camera object with front and back faces */
+        #dslr-camera {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d; /* Important for children to maintain 3D space */
+            transition: transform 1.5s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        /* Flip animation class */
+        .flip-camera {
+            transform: rotateY(180deg);
+        }
+
+        /* Standard styling for both faces */
+        .camera-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden; /* Only one face visible at a time */
+            border-radius: 12px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+            background-color: #0c0c0c; /* Matte black camera body */
+            overflow: hidden;
+        }
+
+        /* Front face of the camera */
+        .camera-front {
+            z-index: 2; /* Always on top initially */
+        }
+
+        /* --- Realistic Camera Elements for Front --- */
+
+        /* Lens housing */
+        .camera-lens {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 170px;
+            height: 170px;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            background-color: #1a1a1a;
+            border: 4px solid #333;
+            box-shadow: inset 0 2px 10px rgba(255,255,255,0.1), 0 5px 15px rgba(0,0,0,0.4);
+        }
+
+        /* Lens internal elements and glass reflection */
+        .camera-lens-inner {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 130px;
+            height: 130px;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            background: radial-gradient(circle at 40% 40%, #000 30%, #222 60%, #444 80%);
+            border: 2px solid #555;
+            box-shadow: 0 0 10px rgba(255,255,255,0.05);
+            overflow: hidden;
+        }
+
+        /* Glass highlight on lens */
+        .camera-lens-glass {
+            position: absolute;
+            top: -10%;
+            left: -10%;
+            width: 120%;
+            height: 120%;
+            background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.2) 5%, rgba(100,200,255,0.1) 15%, transparent 30%);
+            filter: blur(2px);
+            border-radius: 50%;
+        }
+
+        /* Lens body details (focus ring etc.) */
+        .lens-details {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 180px;
+            height: 180px;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            box-shadow: inset 0 0 2px #444;
+            border: 2px solid #222;
+        }
+
+        /* Flash unit housing and text */
+        .camera-flash {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            width: 60px;
+            height: 25px;
+            background-color: #333;
+            border-radius: 4px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #ccc;
+            font-size: 10px;
+            font-weight: bold;
+            text-transform: uppercase;
+            box-shadow: inset 0 2px 5px rgba(255,255,255,0.1);
+        }
+
+        /* Main grip textured area */
+        .camera-grip {
+            position: absolute;
+            top: 30px;
+            right: 0;
+            width: 70px;
+            height: 190px;
+            background-color: #222;
+            border-radius: 10px 0 0 10px;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.3);
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 2px;
+            padding: 5px;
+        }
+
+        /* Small texture squares for the grip */
+        .grip-texture {
+            background-color: #333;
+            border-radius: 2px;
+        }
+
+        /* Red focus assist lamp */
+        .focus-lamp {
+            position: absolute;
+            top: 50px;
+            left: 80px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: #cc0000;
+            border: 2px solid #555;
+            box-shadow: 0 0 8px rgba(200,0,0,0.6);
+        }
+
+        /* Shutter button */
+        .camera-shutter {
+            position: absolute;
+            top: 20px;
+            right: 35px;
+            width: 40px;
+            height: 40px;
+            background-color: #333;
+            border-radius: 50%;
+            border: 2px solid #555;
+            box-shadow: inset 0 3px 5px rgba(255,255,255,0.1), 0 3px 10px rgba(0,0,0,0.4);
+            cursor: pointer;
+        }
+
+        /* Main mode dial */
+        .camera-dial {
+            position: absolute;
+            top: 15px;
+            right: 85px;
+            width: 50px;
+            height: 50px;
+            background-color: #222;
+            border-radius: 50%;
+            border: 2px solid #444;
+            box-shadow: inset 0 3px 5px rgba(255,255,255,0.1), 0 3px 10px rgba(0,0,0,0.4);
+        }
+
+        /* --- Realistic Camera Elements for Back --- */
+
+        /* Back face of the camera */
+        .camera-back {
+            transform: rotateY(180deg); /* Crucial for flipping */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            padding: 20px;
+        }
+
+        /* The large rear screen */
+        .camera-screen {
+            width: 90%;
+            height: 80%;
+            background-color: #111; /* Turn screen dark */
+            border-radius: 6px;
+            box-shadow: inset 0 5px 15px rgba(0,0,0,0.5), 0 0 10px rgba(255,255,255,0.05);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Screen label text */
+        .screen-label {
+            position: absolute;
+            bottom: 5px;
+            left: 10px;
+            color: #666;
+            font-size: 8px;
+            text-transform: uppercase;
+        }
+
+        /* Side buttons area for the screen */
+        .camera-back-btns {
+            position: absolute;
+            right: 15px;
+            top: 50px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* Small control buttons */
+        .back-btn {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background-color: #333;
+            border: 1px solid #555;
+            box-shadow: inset 0 2px 3px rgba(255,255,255,0.1);
+        }
+
+        /* --- Pig Styling and Animations --- */
+
+        /* Container for the pig emoji */
+        #pig-container {
+            font-size: 100px; /* Large pig to fill screen */
+            opacity: 0; /* Initially hidden */
+            transform: scale(0); /* Initially tiny */
+            transition: transform 0.8s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.5s ease;
+        }
+
+        /* Class to show the pig after flip */
+        .show-pig {
+            opacity: 1 !important;
+            transform: scale(1) !important;
+            animation: breathe 2s infinite alternate ease-in-out; /* Breathing/bounce animation */
+        }
+
+        @keyframes breathe {
+            0% { transform: scale(1) translateY(0); }
+            100% { transform: scale(1.05) translateY(-10px); }
+        }
+
+        /* --- Camera Roll Button styling --- */
+
+        #camera-roll-btn {
+            position: absolute;
+            bottom: 8%;
+            padding: 16px 36px;
+            font-size: 18px;
+            font-weight: 600;
+            background-color: #0A84FF; /* iOS Blue */
+            color: white;
+            border: none;
+            border-radius: 30px;
+            opacity: 0; /* Initially hidden */
+            transform: translateY(20px);
+            transition: opacity 0.5s ease, transform 0.5s ease;
+            cursor: pointer;
+            box-shadow: 0 4px 14px 0 rgba(10, 132, 255, 0.39);
+            z-index: 20;
+        }
+
+        /* Button hover effect for better UI on supporting devices */
+        #camera-roll-btn:hover {
+            background-color: #3399FF;
+        }
+
+        /* Class to show the button */
+        .show-btn {
+            opacity: 1 !important;
+            transform: translateY(0) !important;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="flash"></div>
+
+    <div id="camera-wrapper">
+        <div id="dslr-camera">
+
+            <div class="camera-face camera-front">
+                <div class="camera-lens">
+                    <div class="lens-details"></div>
+                    <div class="camera-lens-inner">
+                        <div class="camera-lens-glass"></div>
+                    </div>
+                </div>
+                <div class="camera-flash">Speedlite</div>
+                <div class="camera-grip">
+                    <div class="grip-texture"></div>
+                    <div class="grip-texture"></div>
+                    <div class="grip-texture"></div>
+                    <div class="grip-texture"></div>
+                </div>
+                <div class="focus-lamp"></div>
+                <div class="camera-shutter"></div>
+                <div class="camera-dial"></div>
+            </div>
+
+            <div class="camera-face camera-back">
+                <div class="camera-screen">
+                    <div id="pig-container">🐷</div>
+                    <div class="screen-label">Display</div>
+                </div>
+                <div class="camera-back-btns">
+                    <div class="back-btn"></div>
+                    <div class="back-btn"></div>
+                    <div class="back-btn"></div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <button id="camera-roll-btn">Camera Roll</button>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const cameraWrapper = document.getElementById('camera-wrapper');
+            const dslrCamera = document.getElementById('dslr-camera');
+            const flash = document.getElementById('flash');
+            const btn = document.getElementById('camera-roll-btn');
+            const pig = document.getElementById('pig-container');
+
+            // 1. Slide camera up from bottom (0.5s delay)
+            setTimeout(() => {
+                cameraWrapper.classList.add('slide-up');
+            }, 500);
+
+            // 2. Photo click (Flash light) effect (1.5s delay)
+            setTimeout(() => {
+                flash.classList.add('flash-animation');
+            }, 1500);
+
+            // 3. Show Camera Roll button (2.2s delay)
+            setTimeout(() => {
+                btn.classList.add('show-btn');
+            }, 2200);
+
+            // 4. Button click event
+            btn.addEventListener('click', () => {
+                // Hide button
+                btn.classList.remove('show-btn');
+                btn.style.opacity = '0';
+                
+                // Flip the detailed camera object
+                dslrCamera.classList.add('flip-camera');
+                
+                // Wait for the flip animation to complete (approx 1.5s)
+                setTimeout(() => {
+                    // Then show the large pig inside the screen
+                    pig.classList.add('show-pig');
+                }, 1500); // 1.5 seconds delay for flip to finish
+            });
+        });
+    </script>
+</body>
+</html>
